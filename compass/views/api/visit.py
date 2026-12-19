@@ -8,9 +8,8 @@ from tempfile import SpooledTemporaryFile
 from dateutil import parser
 from dateutil.tz import UTC
 from django.conf import settings
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from rest_framework import status
-from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from compass.dao.compass_visits import (
@@ -56,14 +55,14 @@ def compass_visits_enabled():
 class CompassVisitsFeatureMixin:
     """
     Hides Compass Visits endpoints (404) unless COMPASS_VISITS_ENABLED.
-    Checked before authentication so gated endpoints are indistinguishable
-    from nonexistent ones.
+    Checked in dispatch, ahead of xhr_login_required and DRF authentication,
+    so gated endpoints are indistinguishable from nonexistent ones.
     """
 
-    def initial(self, request, *args, **kwargs):
+    def dispatch(self, request, *args, **kwargs):
         if not compass_visits_enabled():
-            raise NotFound()
-        super().initial(request, *args, **kwargs)
+            raise Http404()
+        return super().dispatch(request, *args, **kwargs)
 
 
 class VisitView(BaseAPIView):

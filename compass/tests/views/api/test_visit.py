@@ -848,6 +848,15 @@ class VisitFeatureGateTest(ApiTest):
                                         kwargs={"visit_id": "1"})
         self.assertEqual(response.status_code, 404)
 
+    def test_internal_endpoints_hidden_anonymous(self):
+        # gate runs ahead of xhr_login_required: no 403 or login redirect
+        for headers in [{}, {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}]:
+            self.client = Client(HTTP_USER_AGENT='Mozilla/5.0', **headers)
+            response = self.get_response('active_ic_visit_list')
+            self.assertEqual(response.status_code, 404, headers)
+            response = self.post_response('ic_visit_create_view', body={})
+            self.assertEqual(response.status_code, 404, headers)
+
     def test_token_endpoints_hidden(self):
         self._token_client()
         self.assertEqual(
