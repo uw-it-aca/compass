@@ -1,6 +1,12 @@
+import { readdirSync } from "fs";
 import { fileURLToPath, URL } from "url";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
+
+// supporttools SPA tool entry points (see SUPPORTTOOLS_VIEW_REGISTRY)
+const supportEntries = readdirSync("./compass_vue/support")
+  .filter((f) => f.endsWith(".js"))
+  .map((f) => `./compass_vue/support/${f}`);
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -16,6 +22,7 @@ export default defineConfig({
       input: [
         // list all entry points
         "./compass_vue/main.js",
+        ...supportEntries,
       ],
     },
     outDir: "./compass/static/", // relative path to django's static directory

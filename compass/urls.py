@@ -50,8 +50,12 @@ from compass.views.api.visit import (
     VisitSearchView,
 )
 from compass.views.pages import LandingView
-from compass.views.support.contact import OMADContactAdminView
+from compass.views.support.contact import (
+    OMADContactAdminView,
+    OMADContactDataView,
+)
 from compass.views.support.retention import (
+    RetentionAdminDataView,
     RetentionAdminView,
     RetentionLoadFromFile,
     RetentionManageView,
@@ -210,6 +214,16 @@ urlpatterns += [
         r"(?P<photo_key>[a-zA-Z0-9]{16})/$",
         PhotoView.as_view(),
         name="photo",
+    ),
+    re_path(
+        r"^api/internal/support/omad_contact/$",
+        OMADContactDataView.as_view(),
+        name="omad_contact_admin_data",
+    ),
+    re_path(
+        r"^api/internal/support/retention_admin/$",
+        RetentionAdminDataView.as_view(),
+        name="retention_admin_data",
     ),
     re_path(
         r"^api/internal/support/retention_admin/manage/(?P<import_id>[\w]+)/$",
