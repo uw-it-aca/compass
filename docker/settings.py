@@ -44,6 +44,7 @@ TEMPLATES = [
                 "compass.context_processors.auth_user",
                 "compass.context_processors.user_preferences",
                 "compass.context_processors.ic_visits_eligibility_slug",
+                "compass.context_processors.compass_visits_enabled",
             ],
         },
     }
@@ -249,6 +250,11 @@ COMPASS_VISITS_ELIGIBILITY_SLUG = "instructional-center"
 
 # Associate Compass Visits with the OMAD access group
 COMPASS_VISITS_ACCESS_GROUP_NAME = "OMAD"
+
+# Feature gate for Compass Visits (IC dashboard, visit APIs). While off,
+# the legacy IC visit sync to /api/v1/visit/omad/ keeps working as before.
+COMPASS_VISITS_ENABLED = os.getenv(
+    "COMPASS_VISITS_ENABLED", "False").lower() == "true"
 
 # Match the gateway's 20 MiB request-body limit.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024

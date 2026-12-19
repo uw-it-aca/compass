@@ -58,7 +58,7 @@ const routes = [
     path: "/ic-dashboard",
     name: "ic-dashboard",
     component: IcDashboard,
-    meta: { authorize: [Role.Manager] },
+    meta: { authorize: [Role.Manager], requiresCompassVisits: true },
     pathToRegexpOptions: { strict: true },
     props: true,
   },
@@ -78,6 +78,11 @@ const router = createRouter({
 
 // MARK: implement route guards
 router.beforeEach((to, from, next) => {
+  // compass visits feature gate (set by django context)
+  if (to.meta.requiresCompassVisits && window.compassVisitsEnabled !== true) {
+    return next("/");
+  }
+
   // get the authorization settings from the meta field for the route
   const { authorize } = to.meta;
 

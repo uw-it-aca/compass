@@ -10,6 +10,7 @@ from dateutil.tz import UTC
 from django.conf import settings
 from django.http import FileResponse
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from compass.dao.compass_visits import (
@@ -46,6 +47,23 @@ from compass.serializers import ExternalVisitSerializer, VisitReadSerializer
 from compass.views.api import BaseAPIView, TokenAPIView
 
 logger = getLogger(__name__)
+
+
+def compass_visits_enabled():
+    return getattr(settings, "COMPASS_VISITS_ENABLED", False)
+
+
+class CompassVisitsFeatureMixin:
+    """
+    Hides Compass Visits endpoints (404) unless COMPASS_VISITS_ENABLED.
+    Checked before authentication so gated endpoints are indistinguishable
+    from nonexistent ones.
+    """
+
+    def initial(self, request, *args, **kwargs):
+        if not compass_visits_enabled():
+            raise NotFound()
+        super().initial(request, *args, **kwargs)
 
 
 class VisitView(BaseAPIView):
@@ -97,6 +115,14 @@ class VisitOMADView(TokenAPIView):
     def _valid_visit_type(self, value, access_group):
         if value is None:
             raise ValueError('Missing Visit Type')
+
+        if not compass_visits_enabled():
+            # Legacy IC sync: match any access group visit type by name
+            try:
+                return VisitType.objects.get(
+                    access_group=access_group, name=value)
+            except VisitType.DoesNotExist:
+                raise ValueError(f'Unrecognized visit type: {value}')
 
         try:
             return VisitType.objects.get(
@@ -182,7 +208,7 @@ class VisitOMADView(TokenAPIView):
         return Response(status=status.HTTP_201_CREATED)
 
 
-class VisitCatalogView(TokenAPIView):
+class VisitCatalogView(CompassVisitsFeatureMixin, TokenAPIView):
     """Return the Compass-owned OMAD visit catalog."""
 
     def get(self, request):
@@ -209,7 +235,7 @@ class VisitCatalogView(TokenAPIView):
         })
 
 
-class ActiveICVisitListView(BaseAPIView):
+class ActiveICVisitListView(CompassVisitsFeatureMixin, BaseAPIView):
     '''
     API endpoint for active IC visits
     (pending verification or not checked out)
@@ -279,7 +305,8 @@ class VisitSearchMixin:
         return self._response_ok(serializer.data)
 
 
-class VisitSearchView(VisitSearchMixin, BaseAPIView):
+class VisitSearchView(CompassVisitsFeatureMixin, VisitSearchMixin,
+                      BaseAPIView):
     '''
     API endpoint for searching visits by student number or netid
     /api/internal/visits/search/[identifier]/
@@ -291,7 +318,7 @@ class VisitSearchView(VisitSearchMixin, BaseAPIView):
         return self._visit_search_response(identifier)
 
 
-class ICVisitOptionsView(BaseAPIView):
+class ICVisitOptionsView(CompassVisitsFeatureMixin, BaseAPIView):
     '''
     API endpoint for retrieving IC visit options
     /api/internal/visit_options/[uwregid]/
@@ -303,7 +330,7 @@ class ICVisitOptionsView(BaseAPIView):
         return self.response_ok(visit_options)
 
 
-class ICVisitCreateView(BaseAPIView):
+class ICVisitCreateView(CompassVisitsFeatureMixin, BaseAPIView):
     '''
     API endpoint for creating or updating IC visits
     /api/internal/create_visit
@@ -319,7 +346,7 @@ class ICVisitCreateView(BaseAPIView):
             return self.response_badrequest(f"Error creating IC visit: {e}")
 
 
-class ICVisitUpdateView(BaseAPIView):
+class ICVisitUpdateView(CompassVisitsFeatureMixin, BaseAPIView):
     '''
     API endpoint for updating IC visits
     /api/internal/update_visit/[visit_id]
@@ -350,7 +377,7 @@ class ICVisitUpdateView(BaseAPIView):
             return self.response_badrequest(f"Error deleting IC visit: {e}")
 
 
-class ICVisitFileView(BaseAPIView):
+class ICVisitFileView(CompassVisitsFeatureMixin, BaseAPIView):
     '''
     API endpoint for handling IC visit uploads and exports
     /api/internal/visit/file/
@@ -431,7 +458,8 @@ class ICVisitFileView(BaseAPIView):
         return response
 
 
-class ExternalStudentVisitView(VisitSearchMixin, TokenAPIView):
+class ExternalStudentVisitView(CompassVisitsFeatureMixin, VisitSearchMixin,
+                               TokenAPIView):
     '''
     API endpoint for retrieving visits by student system key, student number,
     or netid, to be used by Compass Visits

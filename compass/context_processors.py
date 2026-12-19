@@ -67,3 +67,8 @@ def user_preferences(request):
 def ic_visits_eligibility_slug(request):
     slug = getattr(settings, "COMPASS_VISITS_ELIGIBILITY_SLUG", None)
     return {'ic_visits_eligibility_slug': slug}
+
+
+def compass_visits_enabled(request):
+    return {'compass_visits_enabled': getattr(
+        settings, "COMPASS_VISITS_ENABLED", False)}
