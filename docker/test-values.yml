@@ -11,22 +11,11 @@ resources:
     memory: 128Mi
 targetAverageUtilization: 100
 
-ingress:
+gateway:
   enabled: true
-  tls:
-    compass:
-      secretName: test.compass.uw.edu-ingress-cert
-      hosts:
-        - test.compass.uw.edu
-  hosts:
-    compass:
-      host: test.compass.uw.edu
-      paths:
-        - "/"
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt
-    nginx.ingress.kubernetes.io/client-body-buffer-size: "16K"
-    nginx.ingress.kubernetes.io/proxy-body-size: "20M"
+  hostnames:
+    - test.compass.uw.edu
+  maxRequestSize: 20Mi
 
 lifecycle:
   enabled: true
@@ -81,6 +70,9 @@ environmentVariables:
   - name: ENV
     value: test
 
+  - name: COMPASS_VISITS_ENABLED
+    value: "True"
+
   - name: OPENSSL_CONF
     value: /ssl/openssl.cnf
 
@@ -123,6 +115,10 @@ externalSecrets:
           property: google-analytics-key
         - name: storage-bucket-name
           property: storage-bucket-name
+        - name: compass-visits-host
+          property: compass-visits-host
+        - name: compass-visits-auth-token
+          property: compass-visits-auth-token
     - name: test.compass.uw.edu-sql-secrets
       externalKey: compass/shared/sql-secrets
       data:
@@ -145,6 +141,7 @@ externalSecrets:
           property: person-db-database
         - name: storage-project-id
           property: storage-project-id
+
     - name: test.compass.uw.edu-gcs-credentials
       externalKey: compass/shared/gcs-credentials
       data:
@@ -226,6 +223,14 @@ environmentVariablesSecrets:
     name: STORAGE_PROJECT_ID
     secretName: test.compass.uw.edu-shared-secrets
     secretKey: storage-project-id
+  compassVisitsHost:
+    name: RESTCLIENTS_COMPASS_VISITS_HOST
+    secretName: test.compass.uw.edu-secrets
+    secretKey: compass-visits-host
+  compassVisitsAuthToken:
+    name: RESTCLIENTS_COMPASS_VISITS_AUTH_TOKEN
+    secretName: test.compass.uw.edu-secrets
+    secretKey: compass-visits-auth-token
 
 daemon:
   enabled: true

@@ -10,6 +10,7 @@ import Caseload from "@/pages/caseload.vue";
 import Student from "@/pages/student.vue";
 import Reports from "@/pages/reports.vue";
 import Affiliations from "@/pages/affiliations.vue";
+import IcDashboard from "@/pages/ic-dashboard.vue";
 
 const routes = [
   {
@@ -53,6 +54,14 @@ const routes = [
     pathToRegexpOptions: { strict: true },
     props: true,
   },
+  {
+    path: "/ic-dashboard",
+    name: "ic-dashboard",
+    component: IcDashboard,
+    meta: { authorize: [Role.Manager], requiresCompassVisits: true },
+    pathToRegexpOptions: { strict: true },
+    props: true,
+  },
 ];
 
 const router = createRouter({
@@ -69,6 +78,11 @@ const router = createRouter({
 
 // MARK: implement route guards
 router.beforeEach((to, from, next) => {
+  // compass visits feature gate (set by django context)
+  if (to.meta.requiresCompassVisits && window.compassVisitsEnabled !== true) {
+    return next("/");
+  }
+
   // get the authorization settings from the meta field for the route
   const { authorize } = to.meta;
 
