@@ -23,6 +23,7 @@ from compass.tests import ApiTest
 from compass.views.api.visit import VisitOMADView, VisitSearchMixin
 
 
+@override_settings(COMPASS_VISITS_ENABLED=True)
 class VisitAPITest(ApiTest):
     API_TOKEN = None
     ACCESS_GROUP = None
@@ -807,3 +808,96 @@ class VisitAPITest(ApiTest):
                          "2022-09-20T06:15:04Z")
         self.assertEqual(response.data[0]['checkout_date'],
                          "2022-09-20T07:15:04Z")
+
+
+@override_settings(COMPASS_VISITS_ENABLED=False)
+class VisitFeatureGateTest(ApiTest):
+    def setUp(self):
+        super().setUp()
+        user = User.objects.create_user(username='compass-visits-api',
+                                        password='12345')
+        self.access_group = AccessGroup.objects.create(
+            name="OMAD", access_group_id="u_astra_group1")
+        self.legacy_type = VisitType.objects.create(
+            name="IC Drop-In Tutoring", access_group=self.access_group)
+        VisitType.objects.create(
+            name="Biology", access_group=self.access_group,
+            is_compass_visits_program_area=True)
+        self.token = Token.objects.create(user=user).key
+
+    def _token_client(self):
+        self.client = Client(HTTP_USER_AGENT='Mozilla/5.0',
+                             HTTP_AUTHORIZATION=f"Token {self.token}")
+
+    def test_internal_endpoints_hidden(self):
+        for url_name, kwargs in [
+                ('active_ic_visit_list', {}),
+                ('visit_search_view', {"identifier": "javerage"}),
+                ('ic_visit_options_view', {"uwregid": "ABC123"}),
+                ('ic_visit_file_view', {})]:
+            response = self.get_response(url_name, 'jadviser', kwargs=kwargs)
+            self.assertEqual(response.status_code, 404, url_name)
+
+        response = self.post_response('ic_visit_create_view', 'jadviser',
+                                      body={})
+        self.assertEqual(response.status_code, 404)
+        response = self.patch_response('ic_visit_update_view', 'jadviser',
+                                       body={}, kwargs={"visit_id": "1"})
+        self.assertEqual(response.status_code, 404)
+        response = self.delete_response('ic_visit_update_view', 'jadviser',
+                                        kwargs={"visit_id": "1"})
+        self.assertEqual(response.status_code, 404)
+
+    def test_internal_endpoints_hidden_anonymous(self):
+        # gate runs ahead of xhr_login_required: no 403 or login redirect
+        for headers in [{}, {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}]:
+            self.client = Client(HTTP_USER_AGENT='Mozilla/5.0', **headers)
+            response = self.get_response('active_ic_visit_list')
+            self.assertEqual(response.status_code, 404, headers)
+            response = self.post_response('ic_visit_create_view', body={})
+            self.assertEqual(response.status_code, 404, headers)
+
+    def test_token_endpoints_hidden(self):
+        self._token_client()
+        self.assertEqual(
+            self.get_response('visit_catalog').status_code, 404)
+        self.assertEqual(
+            self.get_response('external_student_visit_view',
+                              kwargs={"identifier": "javerage"}).status_code,
+            404)
+
+        # hidden even without valid credentials
+        self.client = Client(HTTP_USER_AGENT='Mozilla/5.0')
+        self.assertEqual(
+            self.get_response('visit_catalog').status_code, 404)
+
+    def test_legacy_valid_visit_type(self):
+        # any access group visit type, matched by name only
+        self.assertEqual(
+            VisitOMADView()._valid_visit_type(
+                "IC Drop-In Tutoring", self.access_group),
+            self.legacy_type)
+        with self.assertRaises(ValueError):
+            VisitOMADView()._valid_visit_type(
+                "ic-drop-in-tutoring", self.access_group)
+
+    def test_legacy_omad_visit_post(self):
+        self._token_client()
+        response = self.post_response('visit_omad', body={
+            "student_netid": "javerage",
+            "visit_type": "IC Drop-In Tutoring",
+            "course_code": "CHEM 198",
+            "checkin_date": "2012-01-19 13:21:00 PDT",
+            "checkout_date": "2012-01-19 14:52:00 PDT"
+        })
+        self.assertEqual(response.status_code, 201)
+        visit = Visit.objects.get(course_code="CHEM 198")
+        self.assertEqual(visit.visit_type, self.legacy_type)
+        self.assertIsNone(visit.tutoring_option)
+
+        response = self.post_response('visit_omad', body={
+            "student_netid": "javerage",
+            "visit_type": "Unknown Type",
+            "checkin_date": "2012-01-19 13:21:00 PDT",
+        })
+        self.assertEqual(response.status_code, 400)

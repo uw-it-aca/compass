@@ -37,6 +37,7 @@
       window.msg_level = "{{ message_level }}";
       window.userPreferences = {{ user_preferences|safe }};
       window.icVisitsEligibilitySlug = "{{ ic_visits_eligibility_slug }}";
+      window.compassVisitsEnabled = {% if compass_visits_enabled %}true{% else %}false{% endif %};
     </script>
 
     <!-- vite css bundle -->

@@ -70,6 +70,9 @@ environmentVariables:
   - name: ENV
     value: test
 
+  - name: COMPASS_VISITS_ENABLED
+    value: "True"
+
   - name: OPENSSL_CONF
     value: /ssl/openssl.cnf
 
